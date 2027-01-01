@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gram AI — Smarter Rural Development</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 0; background: #f4f7f2; color: #1b2a1e; }
+    header { background: #1f5c3a; color: #fff; padding: 24px; }
+    main { max-width: 900px; margin: 24px auto; padding: 0 16px; display: grid; gap: 16px; }
+    .card { background: #fff; border: 1px solid #d7e2d8; border-radius: 10px; padding: 18px; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    select, button { padding: 10px 12px; border-radius: 8px; border: 1px solid #9bb3a2; font-size: 14px; }
+    button { background: #1f5c3a; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    .warn { background: #fff6e5; border-color: #e2b45a; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #e5f2ea; color: #1f5c3a; font-size: 12px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="badge">AI for Society — Part B Prototype</span>
+    <h1>Gram AI</h1>
+    <p>Low-bandwidth rural triage demo: crop stress check, scheme lookup, and Responsible AI fallback.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. Triage & Advisory Simulator</h2>
+      <div class="row">
+        <label>Language:
+          <select id="lang" onchange="render()">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="mr">मराठी</option>
+          </select>
+        </label>
+        <label>Scenario:
+          <select id="scenario" onchange="render()">
+            <option value="blight">Leaf Blight Photo (High Confidence)</option>
+            <option value="blur">Blurry Leaf Photo (Low Confidence)</option>
+            <option value="scheme">PM-KISAN / Soil Card Eligibility</option>
+          </select>
+        </label>
+        <button onclick="render()">Run Triage</button>
+      </div>
+      <div id="output" style="margin-top:14px;"></div>
+    </section>
+
+    <section class="card warn">
+      <h3>2. Responsible AI Guardrail</h3>
+      <p id="guardrail">If model confidence is below 70%, Gram AI blocks automated advice and escalates to KVK, CSC, or Gram Panchayat.</p>
+    </section>
+
+    <section class="card">
+      <h3>3. Project Documentation</h3>
+      <p>Full Part A + Part B blueprint PDF is stored in this GitHub repository alongside team test cases.</p>
+    </section>
+  </main>
+
+  <script>
+    const data = {
+      en: {
+        blight: { title: "Likely Leaf Blight (88% confidence)", body: "Isolate affected leaves, avoid overhead watering, and verify fungicide dosage with local agri-extension." },
+        blur:   { title: "Low Confidence (46%) — Escalation Required", body: "Image is unclear. Do not apply chemicals. Escalate to KVK officer or Gram Panchayat desk." },
+        scheme: { title: "Scheme Checklist (91% match)", body: "Keep Aadhaar, land record (7/12), bank passbook, and active mobile number ready for CSC verification." }
+      },
+      hi: {
+        blight: { title: "संभावित पत्ती झुलसा रोग (88% विश्वास)", body: "प्रभावित पत्तियों को अलग रखें, ऊपर से सिंचाई कम करें और नजदीकी कृषि केंद्र से पुष्टि करें।" },
+        blur:   { title: "कम विश्वास (46%) — मानव सहायता आवश्यक", body: "फ़ोटो धुंधली है। दवा का छिड़काव न करें; KVK या ग्राम पंचायत से संपर्क करें।" },
+        scheme: { title: "योजना चेकलिस्ट (91% मिलान)", body: "CSC सत्यापन के लिए आधार, भूमि रिकॉर्ड, बैंक पासबुक और मोबाइल नंबर तैयार रखें।" }
+      },
+      mr: {
+        blight: { title: "संभाव्य पान करपा (88% खात्री)", body: "बाधित पाने वेगळी करा, फवारणी/पाणी नियोजन तपासा आणि कृषी केंद्राचा सल्ला घ्या." },
+        blur:   { title: "कमी खात्री (46%) — तज्ज्ञांकडे पाठवा", body: "फोटो अस्पष्ट आहे. औषध फवारू नका; KVK किंवा ग्रामपंचायतीशी संपर्क साधा." },
+        scheme: { title: "योजना तपासणी यादी (91% जुळणी)", body: "CSC पडताळणीसाठी आधार, ७/१२ उतारा, बँक पासबुक आणि मोबाईल क्रमांक सोबत ठेवा." }
+      }
+    };
+    function render() {
+      const lang = document.getElementById("lang").value;
+      const sc = document.getElementById("scenario").value;
+      const item = data[lang][sc];
+      document.getElementById("output").innerHTML = `<strong>${item.title}</strong><p>${item.body}</p>`;
+    }
+    render();
+  </script>
+</body>
+</html>

@@ -22,5 +22,5 @@
 
 ## Team Members
 1. **Tanishq Karlawar** — PRN: `202601070081` (Division ET2, E2A)
-2. **Shreeraj Kirtikumar Kawathekar** — PRN: `202601070099`
-3
+2. **Shreeraj Kawathekar** — PRN: `202601070099`(Division ET2, E2A)
+3. **Sarthak Tembhare** — PRN: `202601070102`(Division ET2, E2A)

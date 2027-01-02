@@ -69,7 +69,7 @@
         </select>
 
         <label for="scenario" id="scenarioLabel">Scenario:</label>
-        <select id="scenario">
+        <select id="scenario" onchange="runTriage()" aria-label="Choose a GramAI scenario">
           <option value="blight">Leaf Blight Photo (High Confidence)</option>
           <option value="blurry">Blurry Leaf Photo (Low Confidence)</option>
           <option value="pmkisan">PM-KISAN Eligibility Check</option>
@@ -87,8 +87,8 @@
         <div id="sharpnessMeta" class="meta"></div>
       </div>
 
-      <div id="resultTitle" class="ok">Likely Leaf Blight (88% confidence)</div>
-      <p id="resultBody">Isolate affected leaves, avoid overhead watering, and verify fungicide dosage with local agri-extension.</p>
+      <div id="resultTitle" class="ok" aria-live="polite">Choose a scenario to begin</div>
+      <p id="resultBody">Select a scenario and press Run Triage. Uploading a photo checks image clarity only; this prototype does not diagnose crop diseases.</p>
     </section>
 
     <section class="card guardrail">
@@ -119,7 +119,9 @@
         sec3: "3. Project Documentation",
         sec3Body: "Full Part A + Part B blueprint PDF is stored in this GitHub repository alongside team test cases.",
         blightT: "Likely Leaf Blight (88% confidence)",
-        blightB: "Isolate affected leaves, avoid overhead watering, and verify fungicide dosage with local agri-extension.",
+        blightB: "Demo scenario only: this is a sample advisory, not a diagnosis of your uploaded photo. Isolate visibly affected leaves and verify any treatment with a local KVK or agricultural expert.",
+        clearT: "Photo uploaded — image appears clear",
+        clearB: "The photo passed this basic sharpness check. GramAI has not identified a crop disease. A trained model or agricultural expert is needed for disease identification.",
         blurryT: "Low Confidence — Automated Advice Blocked (< 70%)",
         blurryB: "The uploaded leaf image is blurry or unclear. Please retake the photo in daylight or escalate to your nearest KVK, CSC, or Gram Panchayat.",
         pmT: "PM-KISAN Eligibility Checklist",
@@ -138,7 +140,9 @@
         sec3: "3. प्रोजेक्ट दस्तावेज़",
         sec3Body: "पार्ट A + पार्ट B रिपोर्ट PDF और टेस्ट केस इस GitHub रिपॉजिटरी में उपलब्ध हैं।",
         blightT: "संभावित लीफ ब्लाइट (88% विश्वास)",
-        blightB: "प्रभावित पत्तियों को अलग करें, ऊपर से पानी न डालें और स्थानीय कृषि विस्तार अधिकारी से दवा की मात्रा की पुष्टि करें।",
+        blightB: "यह केवल नमूना सलाह है, आपके अपलोड किए गए फोटो का निदान नहीं। प्रभावित पत्तियों को अलग करें और उपचार के लिए स्थानीय KVK या कृषि विशेषज्ञ से पुष्टि करें।",
+        clearT: "फोटो अपलोड हुआ — तस्वीर स्पष्ट दिखाई देती है",
+        clearB: "फोटो ने सामान्य स्पष्टता जाँच पास की है। ग्रामAI ने किसी फसल रोग की पहचान नहीं की है। रोग की पहचान के लिए प्रशिक्षित मॉडल या कृषि विशेषज्ञ की आवश्यकता है।"
         blurryT: "कम विश्वास — स्वचालित सलाह रोकी गई (< 70%)",
         blurryB: "पत्ती की फोटो धुंधली या अस्पष्ट है। कृपया रोशनी में साफ फोटो लें या नजदीकी KVK, CSC या ग्राम पंचायत से संपर्क करें।",
         pmT: "PM-KISAN पात्रता जाँच",
@@ -202,11 +206,14 @@
     function handlePhotoUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
+      if (!file.type.startsWith("image/")) { showResult("Unsupported file", "Please choose a JPG, PNG, WEBP, or another supported image file.", true); event.target.value = ""; return; }
+      if (file.size > 10 * 1024 * 1024) { showResult("Image is too large", "Please choose an image smaller than 10 MB.", true); event.target.value = ""; return; }
       const reader = new FileReader();
       reader.onload = function(e) {
         const img = document.getElementById("preview");
         img.src = e.target.result;
         img.style.display = "block";
+        document.getElementById("sharpnessMeta").textContent = "Photo loaded: " + file.name + " (" + (file.size / 1024).toFixed(0) + " KB). Checking image clarity…";
         img.onload = function() {
           const canvas = document.getElementById("analysisCanvas");
           const ctx = canvas.getContext("2d");
@@ -228,13 +235,13 @@
           const t = copy[l];
           const isBlurry = variance < 120;
           document.getElementById("sharpnessMeta").textContent =
-            "Image sharpness score: " + Math.round(variance) + (isBlurry ? " (Blurry)" : " (Clear)");
+            "Image sharpness score: " + Math.round(variance) + (isBlurry ? " (Blurry)" : " (Clear)") + " — clarity check only, not disease detection.";
           if (isBlurry) {
             document.getElementById("scenario").value = "blurry";
             showResult(t.blurryT, t.blurryB, true);
           } else {
             document.getElementById("scenario").value = "blight";
-            showResult(t.blightT, t.blightB, false);
+            showResult(t.clearT, t.clearB, false);
           }
         };
       };

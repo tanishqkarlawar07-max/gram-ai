@@ -1,4 +1,11 @@
 # Gram AI: AI for Smarter Rural Development
+
+## 🌐 Open the Live Demo
+**[➡️ CLICK HERE TO OPEN GRAM AI WEBSITE](https://tanishqkarlawar07-max.github.io/gram-ai/)**
+
+**[View the GitHub source code](https://github.com/tanishqkarlawar07-max/gram-ai)**
+
+
 **Course:** AI for Society — Mini-Project (Part A & Part B)  
 **Institution:** MIT Academy of Engineering (MIT AOE), Alandi, Pune  
 

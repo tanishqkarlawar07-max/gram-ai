@@ -273,42 +273,66 @@
     }
 
     async function handlePhotoUpload(event) {
-      const file = event.target.files[0];
+      const file = event.target.files && event.target.files[0];
       if (!file) return;
+
+      const meta = document.getElementById("sharpnessMeta");
+      const img = document.getElementById("preview");
+      const scenarioSelect = document.getElementById("scenario");
+
       if (!file.type.startsWith("image/")) {
-        showResult("Unsupported file", "Please choose a JPG, PNG, WEBP, or another supported image file.", true);
-        event.target.value = ""; return;
+        showResult("Unsupported file", "Please choose an image file such as JPG or PNG.", true);
+        event.target.value = "";
+        return;
       }
       if (file.size > 10 * 1024 * 1024) {
         showResult("Image is too large", "Please choose an image smaller than 10 MB.", true);
-        event.target.value = ""; return;
+        event.target.value = "";
+        return;
       }
-      const reader = new FileReader();
-      reader.onload = async function(e) {
-        const img = document.getElementById("preview");
-        img.src = e.target.result;
-        img.style.display = "block";
-        document.getElementById("sharpnessMeta").textContent =
-          "Photo loaded: " + file.name + " — checking clarity and photo type…";
-        img.onload = async function() {
-          const scenario = await classifyUploadedPhoto(img);
-          document.getElementById("scenario").value = scenario;
-          const labels = {
-            blight: "Leaf / crop photo (visual colour hint)",
-            blurry: "Blurry photo",
-            pmkisan: "PM-KISAN document (text match)",
-            shc: "Soil Health Card (text match)",
-            unknown: "Other / Not Recognised"
-          };
-          document.getElementById("sharpnessMeta").textContent +=
-            " | Suggested scenario: " + labels[scenario] +
-            ". Please click Run Triage to view the advisory.";
-          showResult("Photo checked — scenario selected: " + labels[scenario],
-            "The scenario dropdown has been updated automatically. Click Run Triage to display the relevant guidance. This prototype uses basic OCR and visual hints, not a trained crop-disease AI model.",
-            scenario === "blurry" || scenario === "unknown");
+
+      meta.textContent = "Loading " + file.name + "…";
+      showResult("Analysing photo…", "Please wait. Gram AI is checking the image and selecting a suggested scenario.", false);
+
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Could not read this file."));
+          reader.readAsDataURL(file);
+        });
+
+        // Register load/error handlers BEFORE setting src. This avoids missing
+        // the load event on fast or cached image decodes.
+        await new Promise((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error("The browser could not decode this image."));
+          img.style.display = "block";
+          img.src = dataUrl;
+        });
+
+        const scenario = await classifyUploadedPhoto(img);
+        scenarioSelect.value = scenario;
+
+        const labels = {
+          blight: "Leaf / crop photo (rough visual hint)",
+          blurry: "Blurry photo",
+          pmkisan: "PM-KISAN document (OCR text match)",
+          shc: "Soil Health Card (OCR text match)",
+          unknown: "Other / Not Recognised"
         };
-      };
-      reader.readAsDataURL(file);
+        meta.textContent = "Loaded: " + file.name + " (" + (file.size / 1024).toFixed(0) +
+          " KB). Suggested scenario: " + labels[scenario] +
+          ". This is an experimental basic classifier, not a trained AI model.";
+        showResult("Scenario automatically changed: " + labels[scenario],
+          "The dropdown has been updated. Now click Run Triage to see the guidance. If the photo was classified incorrectly, choose the correct scenario manually.",
+          scenario === "blurry" || scenario === "unknown");
+      } catch (error) {
+        console.error("Gram AI photo upload error:", error);
+        meta.textContent = "Photo analysis could not finish: " + error.message;
+        showResult("Could not analyse this photo",
+          "Please try another JPG or PNG image. You can also select the scenario manually and press Run Triage.", true);
+      }
     }
   </script>
 </body>

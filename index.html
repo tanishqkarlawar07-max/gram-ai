@@ -74,6 +74,7 @@
           <option value="blurry">Blurry Leaf Photo (Low Confidence)</option>
           <option value="pmkisan">PM-KISAN Eligibility Check</option>
           <option value="shc">Soil Health Card Lookup</option>
+          <option value="unknown">Other / Not Recognised</option>
         </select>
 
         <button onclick="runTriage()" id="runBtn">Run Triage</button>
@@ -106,6 +107,7 @@
 
   <canvas id="analysisCanvas" style="display:none;"></canvas>
 
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script>
     const copy = {
       en: {
@@ -127,7 +129,9 @@
         pmT: "PM-KISAN Eligibility Checklist",
         pmB: "Verify landholding farmer family status, active eKYC, land seeding, and Aadhaar-seeded bank account at your local CSC or official portal.",
         shcT: "Soil Health Card (SHC) Guidance",
-        shcB: "Request soil sampling through your Gram Panchayat or KVK to receive balanced nutrient recommendations for your crop."
+        shcB: "Request soil sampling through your Gram Panchayat or KVK to receive balanced nutrient recommendations for your crop.",
+        unknownT: "Photo type not recognised",
+        unknownB: "Gram AI could not confidently identify this photo as a leaf, PM-KISAN document, or Soil Health Card. Please choose the scenario manually and press Run Triage."
       },
       hi: {
         sec1: "1. ट्राइएज और सलाह सिम्युलेटर",
@@ -142,7 +146,11 @@
         blightT: "संभावित लीफ ब्लाइट (88% विश्वास)",
         blightB: "यह केवल नमूना सलाह है, आपके अपलोड किए गए फोटो का निदान नहीं। प्रभावित पत्तियों को अलग करें और उपचार के लिए स्थानीय KVK या कृषि विशेषज्ञ से पुष्टि करें।",
         clearT: "फोटो अपलोड हुआ — तस्वीर स्पष्ट दिखाई देती है",
-        clearB: "फोटो ने सामान्य स्पष्टता जाँच पास की है। ग्रामAI ने किसी फसल रोग की पहचान नहीं की है। रोग की पहचान के लिए प्रशिक्षित मॉडल या कृषि विशेषज्ञ की आवश्यकता है।"
+        clearB: "फोटो ने सामान्य स्पष्टता जाँच पास की है। ग्रामAI ने किसी फसल रोग की पहचान नहीं की है। रोग की पहचान के लिए प्रशिक्षित मॉडल या कृषि विशेषज्ञ की आवश्यकता है।",
+        unknownT: "फोटो का प्रकार पहचाना नहीं जा सका",
+        unknownB: "Gram AI इस फोटो को पत्ती, PM-KISAN दस्तावेज़ या Soil Health Card के रूप में भरोसे से पहचान नहीं सका। कृपया Scenario खुद चुनें और Run Triage दबाएँ.",
+        blurryT: "फोटोचा प्रकार ओळखता आला नाही",
+        unknownB: "हा फोटो पानाचा, PM-KISAN कागदपत्राचा किंवा Soil Health Card चा आहे हे ग्रामAI खात्रीने ओळखू शकले नाही. कृपया परिस्थिती स्वतः निवडा आणि Run Triage दाबा.",
         blurryT: "कम विश्वास — स्वचालित सलाह रोकी गई (< 70%)",
         blurryB: "पत्ती की फोटो धुंधली या अस्पष्ट है। कृपया रोशनी में साफ फोटो लें या नजदीकी KVK, CSC या ग्राम पंचायत से संपर्क करें।",
         pmT: "PM-KISAN पात्रता जाँच",
@@ -167,7 +175,9 @@
         pmT: "PM-KISAN पात्रता तपासणी",
         pmB: "स्थानिक CSC किंवा अधिकृत पोर्टलवर जमीन नोंद, eKYC, लँड सीडिंग आणि आधार-लिंक बँक खाते तपासा.",
         shcT: "मृदा आरोग्य कार्ड (SHC) मार्गदर्शन",
-        shcB: "संतुलित खत सल्ल्यासाठी ग्रामपंचायत किंवा KVK द्वारे माती परीक्षणाची विनंती करा."
+        shcB: "संतुलित खत सल्ल्यासाठी ग्रामपंचायत किंवा KVK द्वारे माती परीक्षणाची विनंती करा.",
+        unknownT: "फोटोचा प्रकार ओळखता आला नाही",
+        unknownB: "हा फोटो पानाचा, PM-KISAN कागदपत्राचा किंवा Soil Health Card चा आहे हे ग्रामAI खात्रीने ओळखू शकले नाही. कृपया परिस्थिती स्वतः निवडा आणि Run Triage दाबा."
       }
     };
 
@@ -203,46 +213,100 @@
       else showResult(t.shcT, t.shcB, false);
     }
 
-    function handlePhotoUpload(event) {
+    function greenPixelRatio(img) {
+      const canvas = document.getElementById("analysisCanvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      canvas.width = 100; canvas.height = 100;
+      ctx.drawImage(img, 0, 0, 100, 100);
+      const pixels = ctx.getImageData(0, 0, 100, 100).data;
+      let green = 0, total = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+        if (g > 55 && g > r * 1.12 && g > b * 1.05) green++;
+        total++;
+      }
+      return green / total;
+    }
+
+    async function classifyUploadedPhoto(img) {
+      const l = document.getElementById("lang").value;
+      const t = copy[l];
+      const canvas = document.getElementById("analysisCanvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const w = 160, h = 120;
+      canvas.width = w; canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      let sum = 0, sumSq = 0, count = 0;
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = (y * w + x) * 4;
+          const g = (d) => 0.299 * data[d] + 0.587 * data[d + 1] + 0.114 * data[d + 2];
+          const lap = 4 * g(i) - g(i - 4) - g(i + 4) - g(i - w * 4) - g(i + w * 4);
+          sum += lap; sumSq += lap * lap; count++;
+        }
+      }
+      const variance = (sumSq / count) - Math.pow(sum / count, 2);
+      const blurry = variance < 120;
+      document.getElementById("sharpnessMeta").textContent =
+        "Image sharpness score: " + Math.round(variance) +
+        (blurry ? " (Blurry)" : " (Clear)") +
+        " — clarity check only; category detection is a basic demo, not a disease diagnosis.";
+
+      if (blurry) return "blurry";
+
+      // OCR is used to recognise the names printed on government documents.
+      // This requires the Tesseract.js library to load from its public CDN.
+      try {
+        if (window.Tesseract) {
+          const result = await window.Tesseract.recognize(img, "eng");
+          const words = (result.data.text || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ");
+          if (/pm\s*[- ]?kisan|pradhan\s*mantri\s*kisan|samman\s*nidhi/.test(words)) return "pmkisan";
+          if (/soil\s*health\s*card|soil\s*testing|nutrient\s*status/.test(words)) return "shc";
+        }
+      } catch (err) {
+        console.warn("Document text recognition unavailable:", err);
+      }
+
+      // A green-colour check is only a rough hint for a leaf photo.
+      // It does not identify crop disease.
+      return greenPixelRatio(img) > 0.13 ? "blight" : "unknown";
+    }
+
+    async function handlePhotoUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
-      if (!file.type.startsWith("image/")) { showResult("Unsupported file", "Please choose a JPG, PNG, WEBP, or another supported image file.", true); event.target.value = ""; return; }
-      if (file.size > 10 * 1024 * 1024) { showResult("Image is too large", "Please choose an image smaller than 10 MB.", true); event.target.value = ""; return; }
+      if (!file.type.startsWith("image/")) {
+        showResult("Unsupported file", "Please choose a JPG, PNG, WEBP, or another supported image file.", true);
+        event.target.value = ""; return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        showResult("Image is too large", "Please choose an image smaller than 10 MB.", true);
+        event.target.value = ""; return;
+      }
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = async function(e) {
         const img = document.getElementById("preview");
         img.src = e.target.result;
         img.style.display = "block";
-        document.getElementById("sharpnessMeta").textContent = "Photo loaded: " + file.name + " (" + (file.size / 1024).toFixed(0) + " KB). Checking image clarity…";
-        img.onload = function() {
-          const canvas = document.getElementById("analysisCanvas");
-          const ctx = canvas.getContext("2d");
-          const w = 160, h = 120;
-          canvas.width = w; canvas.height = h;
-          ctx.drawImage(img, 0, 0, w, h);
-          const data = ctx.getImageData(0, 0, w, h).data;
-          let sum = 0, sumSq = 0, count = 0;
-          for (let y = 1; y < h - 1; y++) {
-            for (let x = 1; x < w - 1; x++) {
-              const i = (y * w + x) * 4;
-              const g = (d) => 0.299 * data[d] + 0.587 * data[d + 1] + 0.114 * data[d + 2];
-              const lap = 4 * g(i) - g(i - 4) - g(i + 4) - g(i - w * 4) - g(i + w * 4);
-              sum += lap; sumSq += lap * lap; count++;
-            }
-          }
-          const variance = (sumSq / count) - Math.pow(sum / count, 2);
-          const l = document.getElementById("lang").value;
-          const t = copy[l];
-          const isBlurry = variance < 120;
-          document.getElementById("sharpnessMeta").textContent =
-            "Image sharpness score: " + Math.round(variance) + (isBlurry ? " (Blurry)" : " (Clear)") + " — clarity check only, not disease detection.";
-          if (isBlurry) {
-            document.getElementById("scenario").value = "blurry";
-            showResult(t.blurryT, t.blurryB, true);
-          } else {
-            document.getElementById("scenario").value = "blight";
-            showResult(t.clearT, t.clearB, false);
-          }
+        document.getElementById("sharpnessMeta").textContent =
+          "Photo loaded: " + file.name + " — checking clarity and photo type…";
+        img.onload = async function() {
+          const scenario = await classifyUploadedPhoto(img);
+          document.getElementById("scenario").value = scenario;
+          const labels = {
+            blight: "Leaf / crop photo (visual colour hint)",
+            blurry: "Blurry photo",
+            pmkisan: "PM-KISAN document (text match)",
+            shc: "Soil Health Card (text match)",
+            unknown: "Other / Not Recognised"
+          };
+          document.getElementById("sharpnessMeta").textContent +=
+            " | Suggested scenario: " + labels[scenario] +
+            ". Please click Run Triage to view the advisory.";
+          showResult("Photo checked — scenario selected: " + labels[scenario],
+            "The scenario dropdown has been updated automatically. Click Run Triage to display the relevant guidance. This prototype uses basic OCR and visual hints, not a trained crop-disease AI model.",
+            scenario === "blurry" || scenario === "unknown");
         };
       };
       reader.readAsDataURL(file);

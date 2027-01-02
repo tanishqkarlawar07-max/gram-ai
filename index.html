@@ -3,85 +3,243 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gram AI — Smarter Rural Development</title>
+  <title>Gram AI — AI for Society</title>
   <style>
-    body { font-family: system-ui, Arial, sans-serif; margin: 0; background: #f4f7f2; color: #1b2a1e; }
-    header { background: #1f5c3a; color: #fff; padding: 24px; }
-    main { max-width: 900px; margin: 24px auto; padding: 0 16px; display: grid; gap: 16px; }
-    .card { background: #fff; border: 1px solid #d7e2d8; border-radius: 10px; padding: 18px; }
-    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-    select, button { padding: 10px 12px; border-radius: 8px; border: 1px solid #9bb3a2; font-size: 14px; }
-    button { background: #1f5c3a; color: #fff; border: none; cursor: pointer; font-weight: 600; }
-    .warn { background: #fff6e5; border-color: #e2b45a; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #e5f2ea; color: #1f5c3a; font-size: 12px; font-weight: 600; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f4f7f4; color: #1b2e1b; }
+    header { background: #1e5631; color: #fff; padding: 28px 24px 32px; }
+    .badge {
+      display: inline-block; background: #e8f3ea; color: #1e5631;
+      font-size: 12px; font-weight: 600; padding: 4px 12px;
+      border-radius: 999px; margin-bottom: 12px;
+    }
+    header h1 { margin: 0 0 8px; font-size: 30px; }
+    header p { margin: 0; color: #d8eadc; font-size: 15px; }
+    main { max-width: 780px; margin: 24px auto; padding: 0 16px 40px; }
+    .card {
+      background: #fff; border: 1px solid #dde6dd; border-radius: 10px;
+      padding: 20px 22px; margin-bottom: 16px;
+    }
+    .card.guardrail { background: #fff6e6; border-color: #f0cf8e; }
+    .card h2 { margin: 0 0 14px; font-size: 19px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    select, button, input[type="file"] { font-size: 14px; }
+    select {
+      padding: 7px 10px; border: 1px solid #bfc9bf; border-radius: 6px; background: #fff;
+    }
+    button {
+      background: #1e5631; color: #fff; border: none; padding: 8px 16px;
+      border-radius: 6px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: #174426; }
+    .upload-box {
+      border: 2px dashed #9ab59f; border-radius: 8px; padding: 14px;
+      background: #f9fcf9; margin-bottom: 14px;
+    }
+    .upload-box label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 14px; }
+    #preview {
+      max-width: 240px; max-height: 180px; border-radius: 6px;
+      margin-top: 10px; display: none; border: 1px solid #ccc;
+    }
+    #resultTitle { font-weight: 700; margin: 10px 0 6px; font-size: 16px; }
+    #resultBody { margin: 0; font-size: 14.5px; line-height: 1.5; }
+    .warning { color: #9a5b00; }
+    .ok { color: #1e5631; }
+    .meta { font-size: 12.5px; color: #556655; margin-top: 6px; }
+    footer { text-align: center; font-size: 12.5px; color: #556655; margin-top: 24px; }
   </style>
 </head>
 <body>
   <header>
-    <span class="badge">AI for Society — Part B Prototype</span>
+    <div class="badge">AI for Society — Part B Prototype</div>
     <h1>Gram AI</h1>
-    <p>Low-bandwidth rural triage demo: crop stress check, scheme lookup, and Responsible AI fallback.</p>
+    <p>Low-bandwidth rural triage demo: crop stress check, photo upload, scheme lookup, and Responsible AI fallback.</p>
   </header>
 
   <main>
     <section class="card">
-      <h2>1. Triage & Advisory Simulator</h2>
-      <div class="row">
-        <label>Language:
-          <select id="lang" onchange="render()">
-            <option value="en">English</option>
-            <option value="hi">हिन्दी</option>
-            <option value="mr">मराठी</option>
-          </select>
-        </label>
-        <label>Scenario:
-          <select id="scenario" onchange="render()">
-            <option value="blight">Leaf Blight Photo (High Confidence)</option>
-            <option value="blur">Blurry Leaf Photo (Low Confidence)</option>
-            <option value="scheme">PM-KISAN / Soil Card Eligibility</option>
-          </select>
-        </label>
-        <button onclick="render()">Run Triage</button>
+      <h2 id="sec1Title">1. Triage & Advisory Simulator</h2>
+
+      <div class="controls">
+        <label for="lang" id="langLabel">Language:</label>
+        <select id="lang" onchange="updateLabels()">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="mr">मराठी</option>
+        </select>
+
+        <label for="scenario" id="scenarioLabel">Scenario:</label>
+        <select id="scenario">
+          <option value="blight">Leaf Blight Photo (High Confidence)</option>
+          <option value="blurry">Blurry Leaf Photo (Low Confidence)</option>
+          <option value="pmkisan">PM-KISAN Eligibility Check</option>
+          <option value="shc">Soil Health Card Lookup</option>
+        </select>
+
+        <button onclick="runTriage()" id="runBtn">Run Triage</button>
       </div>
-      <div id="output" style="margin-top:14px;"></div>
+
+      <div class="upload-box">
+        <label for="photoInput" id="uploadLabel">Or Upload a Leaf Photo (JPG / PNG):</label>
+        <input type="file" id="photoInput" accept="image/*" onchange="handlePhotoUpload(event)" />
+        <br />
+        <img id="preview" alt="Uploaded leaf preview" />
+        <div id="sharpnessMeta" class="meta"></div>
+      </div>
+
+      <div id="resultTitle" class="ok">Likely Leaf Blight (88% confidence)</div>
+      <p id="resultBody">Isolate affected leaves, avoid overhead watering, and verify fungicide dosage with local agri-extension.</p>
     </section>
 
-    <section class="card warn">
-      <h3>2. Responsible AI Guardrail</h3>
-      <p id="guardrail">If model confidence is below 70%, Gram AI blocks automated advice and escalates to KVK, CSC, or Gram Panchayat.</p>
+    <section class="card guardrail">
+      <h2 id="sec2Title">2. Responsible AI Guardrail</h2>
+      <p id="sec2Body">If model confidence is below 70%, Gram AI blocks automated advice and escalates to KVK, CSC, or Gram Panchayat.</p>
     </section>
 
     <section class="card">
-      <h3>3. Project Documentation</h3>
-      <p>Full Part A + Part B blueprint PDF is stored in this GitHub repository alongside team test cases.</p>
+      <h2 id="sec3Title">3. Project Documentation</h2>
+      <p id="sec3Body">Full Part A + Part B blueprint PDF is stored in this GitHub repository alongside team test cases.</p>
     </section>
+
+    <footer>Part B — AI for Society | Client-side simulated triage & sharpness check</footer>
   </main>
 
+  <canvas id="analysisCanvas" style="display:none;"></canvas>
+
   <script>
-    const data = {
+    const copy = {
       en: {
-        blight: { title: "Likely Leaf Blight (88% confidence)", body: "Isolate affected leaves, avoid overhead watering, and verify fungicide dosage with local agri-extension." },
-        blur:   { title: "Low Confidence (46%) — Escalation Required", body: "Image is unclear. Do not apply chemicals. Escalate to KVK officer or Gram Panchayat desk." },
-        scheme: { title: "Scheme Checklist (91% match)", body: "Keep Aadhaar, land record (7/12), bank passbook, and active mobile number ready for CSC verification." }
+        sec1: "1. Triage & Advisory Simulator",
+        lang: "Language:",
+        scenario: "Scenario:",
+        run: "Run Triage",
+        upload: "Or Upload a Leaf Photo (JPG / PNG):",
+        sec2: "2. Responsible AI Guardrail",
+        sec2Body: "If model confidence is below 70%, Gram AI blocks automated advice and escalates to KVK, CSC, or Gram Panchayat.",
+        sec3: "3. Project Documentation",
+        sec3Body: "Full Part A + Part B blueprint PDF is stored in this GitHub repository alongside team test cases.",
+        blightT: "Likely Leaf Blight (88% confidence)",
+        blightB: "Isolate affected leaves, avoid overhead watering, and verify fungicide dosage with local agri-extension.",
+        blurryT: "Low Confidence — Automated Advice Blocked (< 70%)",
+        blurryB: "The uploaded leaf image is blurry or unclear. Please retake the photo in daylight or escalate to your nearest KVK, CSC, or Gram Panchayat.",
+        pmT: "PM-KISAN Eligibility Checklist",
+        pmB: "Verify landholding farmer family status, active eKYC, land seeding, and Aadhaar-seeded bank account at your local CSC or official portal.",
+        shcT: "Soil Health Card (SHC) Guidance",
+        shcB: "Request soil sampling through your Gram Panchayat or KVK to receive balanced nutrient recommendations for your crop."
       },
       hi: {
-        blight: { title: "संभावित पत्ती झुलसा रोग (88% विश्वास)", body: "प्रभावित पत्तियों को अलग रखें, ऊपर से सिंचाई कम करें और नजदीकी कृषि केंद्र से पुष्टि करें।" },
-        blur:   { title: "कम विश्वास (46%) — मानव सहायता आवश्यक", body: "फ़ोटो धुंधली है। दवा का छिड़काव न करें; KVK या ग्राम पंचायत से संपर्क करें।" },
-        scheme: { title: "योजना चेकलिस्ट (91% मिलान)", body: "CSC सत्यापन के लिए आधार, भूमि रिकॉर्ड, बैंक पासबुक और मोबाइल नंबर तैयार रखें।" }
+        sec1: "1. ट्राइएज और सलाह सिम्युलेटर",
+        lang: "भाषा:",
+        scenario: "परिदृश्य:",
+        run: "जाँच करें",
+        upload: "या पत्ती की फोटो अपलोड करें (JPG / PNG):",
+        sec2: "2. रिस्पॉन्सिबल AI सुरक्षा नियम",
+        sec2Body: "यदि मॉडल का विश्वास 70% से कम है, तो ग्राम AI स्वचालित सलाह रोक देता है और KVK, CSC या ग्राम पंचायत से संपर्क करने को कहता है।",
+        sec3: "3. प्रोजेक्ट दस्तावेज़",
+        sec3Body: "पार्ट A + पार्ट B रिपोर्ट PDF और टेस्ट केस इस GitHub रिपॉजिटरी में उपलब्ध हैं।",
+        blightT: "संभावित लीफ ब्लाइट (88% विश्वास)",
+        blightB: "प्रभावित पत्तियों को अलग करें, ऊपर से पानी न डालें और स्थानीय कृषि विस्तार अधिकारी से दवा की मात्रा की पुष्टि करें।",
+        blurryT: "कम विश्वास — स्वचालित सलाह रोकी गई (< 70%)",
+        blurryB: "पत्ती की फोटो धुंधली या अस्पष्ट है। कृपया रोशनी में साफ फोटो लें या नजदीकी KVK, CSC या ग्राम पंचायत से संपर्क करें।",
+        pmT: "PM-KISAN पात्रता जाँच",
+        pmB: "स्थानीय CSC या आधिकारिक पोर्टल पर भूमि रिकॉर्ड, eKYC, लैंड सीडिंग और आधार से जुड़े बैंक खाते की जाँच करें।",
+        shcT: "मृदा स्वास्थ्य कार्ड (SHC) मार्गदर्शन",
+        shcB: "संतुलित उर्वरक सलाह के लिए अपनी ग्राम पंचायत या KVK के माध्यम से मिट्टी परीक्षण का अनुरोध करें।"
       },
       mr: {
-        blight: { title: "संभाव्य पान करपा (88% खात्री)", body: "बाधित पाने वेगळी करा, फवारणी/पाणी नियोजन तपासा आणि कृषी केंद्राचा सल्ला घ्या." },
-        blur:   { title: "कमी खात्री (46%) — तज्ज्ञांकडे पाठवा", body: "फोटो अस्पष्ट आहे. औषध फवारू नका; KVK किंवा ग्रामपंचायतीशी संपर्क साधा." },
-        scheme: { title: "योजना तपासणी यादी (91% जुळणी)", body: "CSC पडताळणीसाठी आधार, ७/१२ उतारा, बँक पासबुक आणि मोबाईल क्रमांक सोबत ठेवा." }
+        sec1: "1. ट्रायएज व सल्ला सिम्युलेटर",
+        lang: "भाषा:",
+        scenario: "परिस्थिती:",
+        run: "तपासणी करा",
+        upload: "किंवा पानाचा फोटो अपलोड करा (JPG / PNG):",
+        sec2: "2. रिस्पॉन्सिबल AI सुरक्षा नियम",
+        sec2Body: "मॉडेलचा विश्वास 70% पेक्षा कमी असल्यास ग्राम AI स्वयंचलित सल्ला थांबवते आणि KVK, CSC किंवा ग्रामपंचायतीकडे पाठवते.",
+        sec3: "3. प्रकल्प दस्तऐवज",
+        sec3Body: "पार्ट A + पार्ट B अहवाल PDF आणि टेस्ट केस या GitHub रिपॉझिटरीमध्ये उपलब्ध आहेत.",
+        blightT: "संभाव्य लीफ ब्लाइट (88% विश्वास)",
+        blightB: "बाधित पाने वेगळी करा, वरून पाणी देणे टाळा आणि स्थानिक कृषी सहाय्यकाकडून औषधाची मात्रा तपासून घ्या.",
+        blurryT: "कमी विश्वास — स्वयंचलित सल्ला थांबवला (< 70%)",
+        blurryB: "अपलोड केलेला फोटो धूसर किंवा अस्पष्ट आहे. कृपया उजेडात स्पष्ट फोटो घ्या किंवा जवळच्या KVK, CSC किंवा ग्रामपंचायतीशी संपर्क साधा.",
+        pmT: "PM-KISAN पात्रता तपासणी",
+        pmB: "स्थानिक CSC किंवा अधिकृत पोर्टलवर जमीन नोंद, eKYC, लँड सीडिंग आणि आधार-लिंक बँक खाते तपासा.",
+        shcT: "मृदा आरोग्य कार्ड (SHC) मार्गदर्शन",
+        shcB: "संतुलित खत सल्ल्यासाठी ग्रामपंचायत किंवा KVK द्वारे माती परीक्षणाची विनंती करा."
       }
     };
-    function render() {
-      const lang = document.getElementById("lang").value;
-      const sc = document.getElementById("scenario").value;
-      const item = data[lang][sc];
-      document.getElementById("output").innerHTML = `<strong>${item.title}</strong><p>${item.body}</p>`;
+
+    function updateLabels() {
+      const l = document.getElementById("lang").value;
+      const t = copy[l];
+      document.getElementById("sec1Title").textContent = t.sec1;
+      document.getElementById("langLabel").textContent = t.lang;
+      document.getElementById("scenarioLabel").textContent = t.scenario;
+      document.getElementById("runBtn").textContent = t.run;
+      document.getElementById("uploadLabel").textContent = t.upload;
+      document.getElementById("sec2Title").textContent = t.sec2;
+      document.getElementById("sec2Body").textContent = t.sec2Body;
+      document.getElementById("sec3Title").textContent = t.sec3;
+      document.getElementById("sec3Body").textContent = t.sec3Body;
+      runTriage();
     }
-    render();
+
+    function showResult(title, body, isWarning) {
+      const rt = document.getElementById("resultTitle");
+      rt.textContent = title;
+      rt.className = isWarning ? "warning" : "ok";
+      document.getElementById("resultBody").textContent = body;
+    }
+
+    function runTriage() {
+      const l = document.getElementById("lang").value;
+      const s = document.getElementById("scenario").value;
+      const t = copy[l];
+      if (s === "blight") showResult(t.blightT, t.blightB, false);
+      else if (s === "blurry") showResult(t.blurryT, t.blurryB, true);
+      else if (s === "pmkisan") showResult(t.pmT, t.pmB, false);
+      else showResult(t.shcT, t.shcB, false);
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = document.getElementById("preview");
+        img.src = e.target.result;
+        img.style.display = "block";
+        img.onload = function() {
+          const canvas = document.getElementById("analysisCanvas");
+          const ctx = canvas.getContext("2d");
+          const w = 160, h = 120;
+          canvas.width = w; canvas.height = h;
+          ctx.drawImage(img, 0, 0, w, h);
+          const data = ctx.getImageData(0, 0, w, h).data;
+          let sum = 0, sumSq = 0, count = 0;
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              const i = (y * w + x) * 4;
+              const g = (d) => 0.299 * data[d] + 0.587 * data[d + 1] + 0.114 * data[d + 2];
+              const lap = 4 * g(i) - g(i - 4) - g(i + 4) - g(i - w * 4) - g(i + w * 4);
+              sum += lap; sumSq += lap * lap; count++;
+            }
+          }
+          const variance = (sumSq / count) - Math.pow(sum / count, 2);
+          const l = document.getElementById("lang").value;
+          const t = copy[l];
+          const isBlurry = variance < 120;
+          document.getElementById("sharpnessMeta").textContent =
+            "Image sharpness score: " + Math.round(variance) + (isBlurry ? " (Blurry)" : " (Clear)");
+          if (isBlurry) {
+            document.getElementById("scenario").value = "blurry";
+            showResult(t.blurryT, t.blurryB, true);
+          } else {
+            document.getElementById("scenario").value = "blight";
+            showResult(t.blightT, t.blightB, false);
+          }
+        };
+      };
+      reader.readAsDataURL(file);
+    }
   </script>
 </body>
 </html>
